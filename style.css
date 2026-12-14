@@ -10,6 +10,7 @@
   --text-muted: #64748b;
 
   --accent: #2563eb;
+  --accent-hover: #1d4ed8;
   --accent-soft: #eff6ff;
 
   --positive-text: #047857;
@@ -21,6 +22,7 @@
   --negative-border: #fecaca;
 
   --warning-text: #b45309;
+  --warning-bg: #fffbeb;
   --warning-border: #f59e0b;
 
   --radius-sm: 8px;
@@ -518,6 +520,230 @@ body {
   height: 310px;
 }
 
+/* Stage 3: Manual Scenario Comparison */
+.scenarios-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.scenarios-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.scenarios-header h2 {
+  margin: 0 0 4px;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+.scenarios-header p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.scenarios-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.btn-primary {
+  appearance: none;
+  border: none;
+  background-color: var(--accent);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.08s ease, box-shadow 0.15s ease;
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-primary:hover {
+  background-color: var(--accent-hover);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-primary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.28);
+}
+
+.scenario-alert {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background-color: var(--warning-bg);
+  border: 1px solid #fcd34d;
+  color: var(--warning-text);
+  font-size: 0.86rem;
+  font-weight: 550;
+}
+
+.scenarios-empty {
+  padding: 32px 20px;
+  text-align: center;
+  background-color: var(--bg-subtle);
+  border: 1px dashed #cbd5e1;
+  border-radius: var(--radius-md);
+}
+
+.empty-title {
+  margin: 0 0 6px;
+  font-size: 0.98rem;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.empty-desc {
+  margin: 0 auto;
+  max-width: 520px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* Comparison Table */
+.comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.comparison-table thead th {
+  background-color: var(--bg-subtle);
+  border-bottom: 2px solid var(--border-color);
+  text-align: right;
+  min-width: 190px;
+}
+
+.comparison-table thead th.metric-col-head {
+  text-align: left;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  min-width: 185px;
+  width: 28%;
+}
+
+.scenario-col-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.scenario-name-input {
+  width: 100%;
+  min-width: 100px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  background-color: var(--bg-surface);
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.scenario-name-input:hover {
+  border-color: #94a3b8;
+}
+
+.scenario-name-input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.btn-delete-scenario {
+  flex-shrink: 0;
+  appearance: none;
+  background-color: var(--bg-surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-delete-scenario:hover {
+  background-color: var(--negative-bg);
+  border-color: var(--negative-border);
+  color: var(--negative-text);
+}
+
+.btn-delete-scenario:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.18);
+}
+
+.comparison-section-row td {
+  background-color: #f8fafc;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  padding: 9px 14px;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.comparison-metric-label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.comparison-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.comparison-row-highlight td {
+  background-color: var(--bg-subtle);
+  font-weight: 700;
+}
+
+.comparison-val.is-positive {
+  color: var(--positive-text);
+  font-weight: 700;
+}
+
+.comparison-val.is-negative {
+  color: var(--negative-text);
+  font-weight: 700;
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1024px) {
   .dashboard-grid {
@@ -574,5 +800,10 @@ body {
 
   .chart-canvas-wrap {
     height: 270px;
+  }
+
+  .scenarios-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 }

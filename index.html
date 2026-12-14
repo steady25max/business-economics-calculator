@@ -10,7 +10,7 @@
   <div class="app-shell">
     <header class="app-header">
       <div class="header-content">
-        <span class="badge">Stage 2 • Data Visualization</span>
+        <span class="badge">Stage 3 • Scenario Comparison</span>
         <h1>Marketplace Unit Economics Calculator</h1>
         <p class="subtitle">
           Model per-unit profitability, buyout-adjusted logistics, and monthly break-even volume in real time.
@@ -410,6 +410,38 @@
             <canvas id="profitCurveChart" aria-label="Break-Even and Profit Curve Chart"></canvas>
           </div>
         </article>
+      </section>
+
+      <!-- Stage 3: Manual Scenario Comparison -->
+      <section class="panel scenarios-panel" aria-label="Scenario Comparison">
+        <div class="scenarios-header">
+          <div>
+            <h2>Scenario Comparison</h2>
+            <p>Save up to 3 pricing or cost snapshots to compare key metrics side-by-side.</p>
+          </div>
+          <div class="scenarios-actions">
+            <span class="chart-pill" id="scenarioCountBadge">0 / 3 saved</span>
+            <button type="button" class="btn-primary" id="saveScenarioBtn">
+              Save Current as Scenario
+            </button>
+          </div>
+        </div>
+
+        <div class="scenario-alert" id="scenarioAlert" role="alert" aria-live="polite" hidden></div>
+
+        <div class="scenarios-empty" id="scenariosEmptyState">
+          <p class="empty-title">No scenarios saved yet</p>
+          <p class="empty-desc">
+            Adjust the parameters above and click <strong>Save Current as Scenario</strong> to capture a baseline (e.g., Base, Discount Promo, Higher Buyout).
+          </p>
+        </div>
+
+        <div class="table-wrapper" id="scenarioTableWrap" hidden>
+          <table class="comparison-table" id="scenarioComparisonTable">
+            <thead id="scenarioTableHead"></thead>
+            <tbody id="scenarioTableBody"></tbody>
+          </table>
+        </div>
       </section>
     </main>
   </div>

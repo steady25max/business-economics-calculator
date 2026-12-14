@@ -1,6 +1,9 @@
 (() => {
   'use strict';
 
+  const MAX_SCENARIOS = 3;
+  const DEFAULT_SCENARIO_NAMES = ['Base', 'Scenario 2', 'Scenario 3'];
+
   // DOM References: Inputs
   const inputIds = [
     'sellingPrice',
@@ -20,7 +23,7 @@
     inputs[id] = document.getElementById(id);
   });
 
-  // DOM References: KPI Outputs, Table & Charts
+  // DOM References: KPI Outputs, Table, Charts & Scenarios
   const dom = {
     buyoutRatioHint: document.getElementById('buyoutRatioHint'),
 
@@ -78,12 +81,23 @@
     profitCurveSub: document.getElementById('profitCurveSub'),
     profitCurvePill: document.getElementById('profitCurvePill'),
     profitCurveCanvas: document.getElementById('profitCurveChart'),
+
+    // Stage 3: Scenario Comparison
+    saveScenarioBtn: document.getElementById('saveScenarioBtn'),
+    scenarioCountBadge: document.getElementById('scenarioCountBadge'),
+    scenarioAlert: document.getElementById('scenarioAlert'),
+    scenariosEmptyState: document.getElementById('scenariosEmptyState'),
+    scenarioTableWrap: document.getElementById('scenarioTableWrap'),
+    scenarioTableHead: document.getElementById('scenarioTableHead'),
+    scenarioTableBody: document.getElementById('scenarioTableBody'),
   };
 
-  // Chart State
+  // Runtime State (in-memory only in Stage 3)
   let breakdownChart = null;
   let profitCurveChart = null;
   let latestCalcContext = { p: null, r: null };
+  let scenarios = [];
+  let nextScenarioId = 1;
 
   // Formatting Helpers
   function normalizeZero(value, epsilon = 1e-9) {
@@ -269,7 +283,6 @@
     const exactBreakEven =
       r.netProfitPerUnit > 0 ? p.fixedCosts / r.netProfitPerUnit : null;
 
-    // Generate evenly spaced x coordinates + exact break-even & planned volume
     const steps = 24;
     const rawX = [];
     for (let i = 0; i <= steps; i += 1) {
@@ -285,7 +298,6 @@
 
     rawX.sort((a, b) => a - b);
 
-    // Deduplicate close coordinates while keeping exact zero-crossing crisp
     const uniqueX = [];
     rawX.forEach((x) => {
       const last = uniqueX[uniqueX.length - 1];
@@ -540,7 +552,6 @@
   function updateCharts(p, r, animate = false) {
     const mode = animate ? undefined : 'none';
 
-    // Update Unit Price Breakdown Header & Chart
     dom.breakdownChartSub.textContent = `Selling Price: ${formatCurrency(p.sellingPrice)} • Total Variable Cost: ${formatCurrency(r.totalVariableCost)}`;
     dom.breakdownChartPill.textContent =
       r.netProfitPerUnit >= 0
@@ -562,7 +573,6 @@
       breakdownChart.update(mode);
     }
 
-    // Update Break-Even & Profit Curve Header & Chart
     const curve = buildProfitCurveData(p, r);
 
     dom.profitCurvePill.classList.remove('is-positive', 'is-negative');
@@ -596,6 +606,226 @@
       profitCurveChart.options.scales.x.max = curve.maxVolume;
       profitCurveChart.update(mode);
     }
+  }
+
+  // Stage 3: Scenario Comparison Logic
+  function showScenarioAlert(message) {
+    if (!message) {
+      dom.scenarioAlert.hidden = true;
+      dom.scenarioAlert.textContent = '';
+      return;
+    }
+    dom.scenarioAlert.textContent = message;
+    dom.scenarioAlert.hidden = false;
+  }
+
+  function getDefaultScenarioName() {
+    const usedNames = new Set(scenarios.map((s) => s.name.trim().toLowerCase()));
+    for (const candidate of DEFAULT_SCENARIO_NAMES) {
+      if (!usedNames.has(candidate.toLowerCase())) {
+        return candidate;
+      }
+    }
+    return `Scenario ${scenarios.length + 1}`;
+  }
+
+  function saveCurrentScenario() {
+    if (scenarios.length >= MAX_SCENARIOS) {
+      showScenarioAlert(
+        `Maximum of ${MAX_SCENARIOS} scenarios reached. Delete one of the saved scenarios below before adding another.`
+      );
+      return;
+    }
+
+    const p = readSanitizedInputs();
+    const r = calculateUnitEconomics(p);
+
+    scenarios.push({
+      id: nextScenarioId,
+      name: getDefaultScenarioName(),
+      inputs: { ...p },
+      metrics: { ...r },
+    });
+    nextScenarioId += 1;
+
+    showScenarioAlert('');
+    renderScenarios();
+  }
+
+  function deleteScenario(id) {
+    scenarios = scenarios.filter((scenario) => scenario.id !== id);
+    showScenarioAlert('');
+    renderScenarios();
+  }
+
+  function renderScenarios() {
+    dom.scenarioCountBadge.textContent = `${scenarios.length} / ${MAX_SCENARIOS} saved`;
+
+    if (scenarios.length === 0) {
+      dom.scenariosEmptyState.hidden = false;
+      dom.scenarioTableWrap.hidden = true;
+      dom.scenarioTableHead.innerHTML = '';
+      dom.scenarioTableBody.innerHTML = '';
+      return;
+    }
+
+    dom.scenariosEmptyState.hidden = true;
+    dom.scenarioTableWrap.hidden = false;
+
+    // Build Table Head
+    dom.scenarioTableHead.innerHTML = '';
+    const headRow = document.createElement('tr');
+
+    const metricTh = document.createElement('th');
+    metricTh.scope = 'col';
+    metricTh.className = 'metric-col-head';
+    metricTh.textContent = 'Metric';
+    headRow.appendChild(metricTh);
+
+    scenarios.forEach((scenario, index) => {
+      const th = document.createElement('th');
+      th.scope = 'col';
+
+      const headerWrap = document.createElement('div');
+      headerWrap.className = 'scenario-col-header';
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.className = 'scenario-name-input';
+      nameInput.value = scenario.name;
+      nameInput.maxLength = 40;
+      nameInput.setAttribute('aria-label', `Scenario ${index + 1} name`);
+      nameInput.placeholder = DEFAULT_SCENARIO_NAMES[index] || `Scenario ${index + 1}`;
+
+      nameInput.addEventListener('input', (event) => {
+        scenario.name = event.target.value;
+      });
+
+      nameInput.addEventListener('blur', (event) => {
+        const trimmed = event.target.value.trim();
+        if (!trimmed) {
+          const fallback = DEFAULT_SCENARIO_NAMES[index] || `Scenario ${index + 1}`;
+          scenario.name = fallback;
+          event.target.value = fallback;
+        } else {
+          scenario.name = trimmed;
+          event.target.value = trimmed;
+        }
+      });
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'btn-delete-scenario';
+      deleteBtn.textContent = 'Delete';
+      deleteBtn.setAttribute('aria-label', `Delete ${scenario.name}`);
+      deleteBtn.addEventListener('click', () => deleteScenario(scenario.id));
+
+      headerWrap.appendChild(nameInput);
+      headerWrap.appendChild(deleteBtn);
+      th.appendChild(headerWrap);
+      headRow.appendChild(th);
+    });
+
+    dom.scenarioTableHead.appendChild(headRow);
+
+    // Build Table Body
+    dom.scenarioTableBody.innerHTML = '';
+    const totalCols = scenarios.length + 1;
+
+    function appendSectionRow(title) {
+      const tr = document.createElement('tr');
+      tr.className = 'comparison-section-row';
+      const td = document.createElement('td');
+      td.colSpan = totalCols;
+      td.textContent = title;
+      tr.appendChild(td);
+      dom.scenarioTableBody.appendChild(tr);
+    }
+
+    function appendMetricRow(label, valueGetter, options = {}) {
+      const tr = document.createElement('tr');
+      if (options.highlight) {
+        tr.className = 'comparison-row-highlight';
+      }
+
+      const labelTd = document.createElement('td');
+      labelTd.className = 'comparison-metric-label';
+      labelTd.textContent = label;
+      tr.appendChild(labelTd);
+
+      scenarios.forEach((scenario) => {
+        const td = document.createElement('td');
+        td.className = 'comparison-val';
+        const result = valueGetter(scenario);
+
+        if (typeof result === 'object' && result !== null) {
+          td.textContent = result.text;
+          if (result.status === 'positive') td.classList.add('is-positive');
+          if (result.status === 'negative') td.classList.add('is-negative');
+        } else {
+          td.textContent = result;
+        }
+        tr.appendChild(td);
+      });
+
+      dom.scenarioTableBody.appendChild(tr);
+    }
+
+    function numericStatus(val) {
+      const clean = normalizeZero(val, 0.005);
+      if (clean > 0) return 'positive';
+      if (clean < 0) return 'negative';
+      return null;
+    }
+
+    // Section 1: Key Inputs
+    appendSectionRow('Key Inputs');
+
+    appendMetricRow('Selling Price', (s) => formatCurrency(s.inputs.sellingPrice));
+    appendMetricRow('COGS / Unit Cost', (s) => formatCurrency(s.inputs.cogs));
+    appendMetricRow('Buyout Rate', (s) => {
+      const decimals = s.inputs.buyoutRate % 1 ? 1 : 0;
+      return `${formatNumber(s.inputs.buyoutRate, decimals)}%`;
+    });
+    appendMetricRow('Planned Monthly Sales', (s) => `${formatNumber(s.inputs.plannedSales)} units`);
+
+    // Section 2: Resulting KPIs
+    appendSectionRow('Resulting KPIs');
+
+    appendMetricRow('Net Profit / Unit', (s) => ({
+      text: formatCurrency(s.metrics.netProfitPerUnit),
+      status: numericStatus(s.metrics.netProfitPerUnit),
+    }));
+
+    appendMetricRow('Net Margin (%)', (s) => ({
+      text: formatPercent(s.metrics.netMargin),
+      status: numericStatus(s.metrics.netMargin),
+    }));
+
+    appendMetricRow('ROI (%)', (s) => ({
+      text: formatPercent(s.metrics.roi),
+      status: numericStatus(s.metrics.roi),
+    }));
+
+    appendMetricRow(
+      'Monthly Net Profit',
+      (s) => ({
+        text: formatCurrency(s.metrics.monthlyNetProfit),
+        status: numericStatus(s.metrics.monthlyNetProfit),
+      }),
+      { highlight: true }
+    );
+
+    appendMetricRow('Break-Even Units', (s) => {
+      if (s.metrics.breakEvenVolume === null) {
+        return { text: 'Unprofitable unit', status: 'negative' };
+      }
+      const covered = s.inputs.plannedSales >= s.metrics.breakEvenVolume;
+      return {
+        text: `${formatNumber(s.metrics.breakEvenVolume)} units`,
+        status: covered ? 'positive' : null,
+      };
+    });
   }
 
   // Render Results to DOM
@@ -714,7 +944,12 @@
     inputs[id].addEventListener('blur', handleBlurClamp);
   });
 
-  // Initialize Charts & Perform Initial Calculation
+  if (dom.saveScenarioBtn) {
+    dom.saveScenarioBtn.addEventListener('click', saveCurrentScenario);
+  }
+
+  // Initialize Charts, Scenarios & Perform Initial Calculation
   initCharts();
   render(true);
+  renderScenarios();
 })();
