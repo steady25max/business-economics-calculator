@@ -82,6 +82,12 @@ body {
   font-size: 0.95rem;
 }
 
+.main-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
 /* Main Two-Column Grid */
 .dashboard-grid {
   display: grid;
@@ -449,6 +455,69 @@ body {
   color: var(--text-muted);
 }
 
+/* Stage 2: Charts Grid */
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.chart-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.chart-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chart-header h2 {
+  margin: 0 0 4px;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+.chart-header p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.chart-pill {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.chart-pill.is-positive {
+  background-color: var(--positive-bg);
+  border-color: var(--positive-border);
+  color: var(--positive-text);
+}
+
+.chart-pill.is-negative {
+  background-color: var(--negative-bg);
+  border-color: var(--negative-border);
+  color: var(--negative-text);
+}
+
+.chart-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 310px;
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1024px) {
   .dashboard-grid {
@@ -457,6 +526,10 @@ body {
 
   .kpi-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .charts-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -492,5 +565,14 @@ body {
 
   .recon-op {
     display: none;
+  }
+
+  .chart-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .chart-canvas-wrap {
+    height: 270px;
   }
 }

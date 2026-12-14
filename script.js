@@ -20,7 +20,7 @@
     inputs[id] = document.getElementById(id);
   });
 
-  // DOM References: KPI Outputs
+  // DOM References: KPI Outputs, Table & Charts
   const dom = {
     buyoutRatioHint: document.getElementById('buyoutRatioHint'),
 
@@ -69,7 +69,21 @@
     sumContribution: document.getElementById('sumContribution'),
     sumFixedCosts: document.getElementById('sumFixedCosts'),
     sumMonthlyNet: document.getElementById('sumMonthlyNet'),
+
+    // Stage 2: Chart Headers & Canvases
+    breakdownChartSub: document.getElementById('breakdownChartSub'),
+    breakdownChartPill: document.getElementById('breakdownChartPill'),
+    unitBreakdownCanvas: document.getElementById('unitBreakdownChart'),
+
+    profitCurveSub: document.getElementById('profitCurveSub'),
+    profitCurvePill: document.getElementById('profitCurvePill'),
+    profitCurveCanvas: document.getElementById('profitCurveChart'),
   };
+
+  // Chart State
+  let breakdownChart = null;
+  let profitCurveChart = null;
+  let latestCalcContext = { p: null, r: null };
 
   // Formatting Helpers
   function normalizeZero(value, epsilon = 1e-9) {
@@ -83,6 +97,25 @@
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
+    return isNegative ? `-$${formatted}` : `$${formatted}`;
+  }
+
+  function formatCompactCurrency(value) {
+    const clean = normalizeZero(value, 0.005);
+    const isNegative = clean < 0;
+    const abs = Math.abs(clean);
+    let formatted;
+
+    if (abs >= 1_000_000) {
+      formatted = `${(abs / 1_000_000).toFixed(1)}M`;
+    } else if (abs >= 10_000) {
+      formatted = `${(abs / 1_000).toFixed(1)}k`;
+    } else {
+      formatted = abs.toLocaleString('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: abs < 100 && abs % 1 !== 0 ? 1 : 0,
+      });
+    }
     return isNegative ? `-$${formatted}` : `$${formatted}`;
   }
 
@@ -220,10 +253,356 @@
     return sellingPrice > 0 ? (amount / sellingPrice) * 100 : 0;
   }
 
+  // Build Profit Curve Data (0 to 2x Planned Sales)
+  function buildProfitCurveData(p, r) {
+    const hasPlannedVolume = p.plannedSales > 0;
+    let maxVolume;
+
+    if (hasPlannedVolume) {
+      maxVolume = p.plannedSales * 2;
+    } else if (r.breakEvenVolume !== null && r.breakEvenVolume > 0) {
+      maxVolume = Math.max(20, r.breakEvenVolume * 2);
+    } else {
+      maxVolume = 100;
+    }
+
+    const exactBreakEven =
+      r.netProfitPerUnit > 0 ? p.fixedCosts / r.netProfitPerUnit : null;
+
+    // Generate evenly spaced x coordinates + exact break-even & planned volume
+    const steps = 24;
+    const rawX = [];
+    for (let i = 0; i <= steps; i += 1) {
+      rawX.push((maxVolume * i) / steps);
+    }
+
+    if (exactBreakEven !== null && exactBreakEven >= 0 && exactBreakEven <= maxVolume) {
+      rawX.push(exactBreakEven);
+    }
+    if (p.plannedSales >= 0 && p.plannedSales <= maxVolume) {
+      rawX.push(p.plannedSales);
+    }
+
+    rawX.sort((a, b) => a - b);
+
+    // Deduplicate close coordinates while keeping exact zero-crossing crisp
+    const uniqueX = [];
+    rawX.forEach((x) => {
+      const last = uniqueX[uniqueX.length - 1];
+      if (last === undefined || Math.abs(x - last) > 1e-6) {
+        uniqueX.push(x);
+      }
+    });
+
+    const curvePoints = uniqueX.map((units) => {
+      const profit = r.netProfitPerUnit * units - p.fixedCosts;
+      return { x: units, y: normalizeZero(profit, 1e-6) };
+    });
+
+    const breakEvenPoint =
+      exactBreakEven !== null && exactBreakEven >= 0 && exactBreakEven <= maxVolume
+        ? [{ x: exactBreakEven, y: 0 }]
+        : [];
+
+    const plannedPoint =
+      p.plannedSales >= 0 && p.plannedSales <= maxVolume
+        ? [{ x: p.plannedSales, y: normalizeZero(r.monthlyNetProfit, 1e-6) }]
+        : [];
+
+    return {
+      maxVolume,
+      hasPlannedVolume,
+      exactBreakEven,
+      curvePoints,
+      breakEvenPoint,
+      plannedPoint,
+    };
+  }
+
+  // Initialize Chart.js Instances (Stage 2)
+  function initCharts() {
+    if (typeof Chart === 'undefined') return;
+
+    Chart.defaults.font.family =
+      '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif';
+    Chart.defaults.color = '#64748b';
+
+    // 1. Unit Price Breakdown (Horizontal Bar)
+    if (dom.unitBreakdownCanvas) {
+      breakdownChart = new Chart(dom.unitBreakdownCanvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: [
+            'COGS',
+            'Commission',
+            'Eff. Logistics',
+            'Ad Spend',
+            'Tax',
+            'Net Profit',
+          ],
+          datasets: [
+            {
+              label: 'Amount per Unit',
+              data: [0, 0, 0, 0, 0, 0],
+              backgroundColor: [
+                '#64748b',
+                '#3b82f6',
+                '#f59e0b',
+                '#8b5cf6',
+                '#06b6d4',
+                '#10b981',
+              ],
+              borderRadius: 6,
+              barThickness: 24,
+            },
+          ],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 220 },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              padding: 10,
+              cornerRadius: 8,
+              displayColors: true,
+              callbacks: {
+                label: (ctx) => {
+                  const val = ctx.parsed.x;
+                  const sellingPrice = latestCalcContext.p ? latestCalcContext.p.sellingPrice : 0;
+                  const pct = shareOfPrice(val, sellingPrice);
+                  return ` ${formatCurrency(val)} (${formatPercent(pct)} of price)`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              grid: {
+                color: (ctx) => (ctx.tick && ctx.tick.value === 0 ? '#94a3b8' : '#f1f5f9'),
+                lineWidth: (ctx) => (ctx.tick && ctx.tick.value === 0 ? 1.5 : 1),
+              },
+              border: { display: false },
+              ticks: {
+                callback: (value) => formatCompactCurrency(value),
+              },
+            },
+            y: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: {
+                color: '#0f172a',
+                font: { weight: 600, size: 12 },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    // 2. Break-Even & Profit Curve (Line Chart)
+    if (dom.profitCurveCanvas) {
+      profitCurveChart = new Chart(dom.profitCurveCanvas.getContext('2d'), {
+        type: 'line',
+        data: {
+          datasets: [
+            {
+              label: 'Monthly Net Profit',
+              data: [],
+              borderWidth: 2.5,
+              pointRadius: 0,
+              pointHoverRadius: 5,
+              pointHoverBackgroundColor: '#0f172a',
+              pointHoverBorderColor: '#ffffff',
+              pointHoverBorderWidth: 2,
+              tension: 0,
+              order: 2,
+              fill: {
+                target: 'origin',
+                above: 'rgba(16, 185, 129, 0.14)',
+                below: 'rgba(239, 68, 68, 0.14)',
+              },
+              segment: {
+                borderColor: (ctx) => {
+                  const y0 = ctx.p0.parsed.y;
+                  const y1 = ctx.p1.parsed.y;
+                  if (y0 < -1e-6 || y1 < -1e-6) return '#ef4444';
+                  if (y0 > 1e-6 || y1 > 1e-6) return '#10b981';
+                  return '#64748b';
+                },
+              },
+            },
+            {
+              label: 'Break-Even',
+              data: [],
+              showLine: false,
+              pointRadius: 6,
+              pointHoverRadius: 8,
+              pointBackgroundColor: '#f59e0b',
+              pointBorderColor: '#ffffff',
+              pointBorderWidth: 2,
+              order: 1,
+            },
+            {
+              label: 'Planned Sales',
+              data: [],
+              showLine: false,
+              pointRadius: 6,
+              pointHoverRadius: 8,
+              pointBackgroundColor: '#2563eb',
+              pointBorderColor: '#ffffff',
+              pointBorderWidth: 2,
+              order: 0,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 220 },
+          interaction: {
+            mode: 'nearest',
+            intersect: false,
+          },
+          plugins: {
+            legend: {
+              display: true,
+              position: 'bottom',
+              labels: {
+                usePointStyle: true,
+                boxWidth: 8,
+                boxHeight: 8,
+                padding: 16,
+                font: { size: 12, weight: 500 },
+              },
+            },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              padding: 10,
+              cornerRadius: 8,
+              callbacks: {
+                title: (items) => {
+                  if (!items.length) return '';
+                  const units = items[0].parsed.x;
+                  const decimals = Math.abs(units - Math.round(units)) > 0.05 ? 1 : 0;
+                  return `Volume: ${formatNumber(units, decimals)} units/mo`;
+                },
+                label: (ctx) => {
+                  const { r } = latestCalcContext;
+                  if (ctx.datasetIndex === 1 && r && r.breakEvenVolume !== null) {
+                    return ` Break-Even: ${formatNumber(r.breakEvenVolume)} units ($0.00)`;
+                  }
+                  if (ctx.datasetIndex === 2) {
+                    return ` Planned Sales: ${formatCurrency(ctx.parsed.y)}`;
+                  }
+                  return ` Monthly Net Profit: ${formatCurrency(ctx.parsed.y)}`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              type: 'linear',
+              min: 0,
+              grid: { color: '#f1f5f9' },
+              border: { display: false },
+              title: {
+                display: true,
+                text: 'Monthly Sales Volume (units)',
+                font: { size: 11, weight: 600 },
+                color: '#64748b',
+              },
+              ticks: {
+                precision: 0,
+                callback: (value) => formatNumber(value),
+              },
+            },
+            y: {
+              grid: {
+                color: (ctx) => (ctx.tick && ctx.tick.value === 0 ? '#64748b' : '#f1f5f9'),
+                lineWidth: (ctx) => (ctx.tick && ctx.tick.value === 0 ? 1.5 : 1),
+              },
+              border: { display: false },
+              ticks: {
+                callback: (value) => formatCompactCurrency(value),
+              },
+            },
+          },
+        },
+      });
+    }
+  }
+
+  // Update Charts on Every Calculation
+  function updateCharts(p, r, animate = false) {
+    const mode = animate ? undefined : 'none';
+
+    // Update Unit Price Breakdown Header & Chart
+    dom.breakdownChartSub.textContent = `Selling Price: ${formatCurrency(p.sellingPrice)} • Total Variable Cost: ${formatCurrency(r.totalVariableCost)}`;
+    dom.breakdownChartPill.textContent =
+      r.netProfitPerUnit >= 0
+        ? `Net Margin ${formatPercent(r.netMargin)}`
+        : `Unit Loss ${formatCurrency(r.netProfitPerUnit)}`;
+    setStatusClass(dom.breakdownChartPill, r.netProfitPerUnit);
+
+    if (breakdownChart) {
+      const ds = breakdownChart.data.datasets[0];
+      ds.data = [
+        p.cogs,
+        r.commissionCost,
+        r.effectiveLogistics,
+        p.adSpend,
+        r.taxCost,
+        normalizeZero(r.netProfitPerUnit, 1e-6),
+      ];
+      ds.backgroundColor[5] = r.netProfitPerUnit < -0.005 ? '#ef4444' : '#10b981';
+      breakdownChart.update(mode);
+    }
+
+    // Update Break-Even & Profit Curve Header & Chart
+    const curve = buildProfitCurveData(p, r);
+
+    dom.profitCurvePill.classList.remove('is-positive', 'is-negative');
+    if (r.breakEvenVolume === null) {
+      dom.profitCurvePill.textContent = 'Unprofitable unit';
+      dom.profitCurvePill.classList.add('is-negative');
+      dom.profitCurveSub.textContent =
+        `Unit profit is ${formatCurrency(r.netProfitPerUnit)} — break-even cannot be reached.`;
+    } else {
+      dom.profitCurvePill.textContent = `Break-even: ${formatNumber(r.breakEvenVolume)} units`;
+      if (p.plannedSales >= r.breakEvenVolume) {
+        dom.profitCurvePill.classList.add('is-positive');
+      }
+
+      if (!curve.hasPlannedVolume) {
+        dom.profitCurveSub.textContent =
+          `Previewing 0 to ${formatNumber(curve.maxVolume)} units (planned volume is 0).`;
+      } else if (curve.exactBreakEven > curve.maxVolume) {
+        dom.profitCurveSub.textContent =
+          `0 to ${formatNumber(curve.maxVolume)} units (break-even at ${formatNumber(r.breakEvenVolume)} exceeds 2× planned volume).`;
+      } else {
+        dom.profitCurveSub.textContent =
+          `Monthly Net Profit from 0 to ${formatNumber(curve.maxVolume)} units (2× planned).`;
+      }
+    }
+
+    if (profitCurveChart) {
+      profitCurveChart.data.datasets[0].data = curve.curvePoints;
+      profitCurveChart.data.datasets[1].data = curve.breakEvenPoint;
+      profitCurveChart.data.datasets[2].data = curve.plannedPoint;
+      profitCurveChart.options.scales.x.max = curve.maxVolume;
+      profitCurveChart.update(mode);
+    }
+  }
+
   // Render Results to DOM
-  function render() {
+  function render(isInitial = false) {
     const p = readSanitizedInputs();
     const r = calculateUnitEconomics(p);
+    latestCalcContext = { p, r };
 
     // Dynamic buyout hint
     dom.buyoutRatioHint.textContent = `${formatNumber(r.shippedUnitsPerSale, 2)} shipped orders per 1 sale (1%–100%).`;
@@ -299,6 +678,9 @@
     dom.sumFixedCosts.textContent = formatCurrency(p.fixedCosts);
     dom.sumMonthlyNet.textContent = formatCurrency(r.monthlyNetProfit);
     setStatusClass(dom.sumMonthlyNet, r.monthlyNetProfit);
+
+    // Stage 2: Update Charts
+    updateCharts(p, r, isInitial === true);
   }
 
   // Clamp out-of-range inputs cleanly on blur without interrupting typing
@@ -310,28 +692,29 @@
     if (id === 'buyoutRate') {
       if (Number.isNaN(parsed) || parsed < 1) el.value = '1';
       else if (parsed > 100) el.value = '100';
-      render();
+      render(false);
       return;
     }
 
     if (Number.isNaN(parsed) || parsed < 0) {
       el.value = '0';
-      render();
+      render(false);
     } else if ((id === 'commissionRate' || id === 'taxRate') && parsed > 100) {
       el.value = '100';
-      render();
+      render(false);
     } else if (id === 'plannedSales') {
       el.value = String(Math.floor(parsed));
-      render();
+      render(false);
     }
   }
 
   // Bind Events
   inputIds.forEach((id) => {
-    inputs[id].addEventListener('input', render);
+    inputs[id].addEventListener('input', () => render(false));
     inputs[id].addEventListener('blur', handleBlurClamp);
   });
 
-  // Initial Calculation on Page Load
-  render();
+  // Initialize Charts & Perform Initial Calculation
+  initCharts();
+  render(true);
 })();

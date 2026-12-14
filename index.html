@@ -10,7 +10,7 @@
   <div class="app-shell">
     <header class="app-header">
       <div class="header-content">
-        <span class="badge">MVP • Unit Economics</span>
+        <span class="badge">Stage 2 • Data Visualization</span>
         <h1>Marketplace Unit Economics Calculator</h1>
         <p class="subtitle">
           Model per-unit profitability, buyout-adjusted logistics, and monthly break-even volume in real time.
@@ -18,371 +18,403 @@
       </div>
     </header>
 
-    <main class="dashboard-grid">
-      <!-- Left Column: Input Controls -->
-      <section class="panel inputs-panel" aria-label="Calculator Inputs">
-        <div class="panel-header">
-          <h2>Parameters</h2>
-          <p>Edit any field to recalculate instantly.</p>
-        </div>
-
-        <form id="calculatorForm" class="inputs-form" novalidate>
-          <!-- Group 1: Pricing & Product Cost -->
-          <fieldset class="input-group-section">
-            <legend>Pricing &amp; Product Cost</legend>
-
-            <div class="field" data-field="sellingPrice">
-              <label for="sellingPrice">Selling Price</label>
-              <div class="input-wrapper has-prefix">
-                <span class="affix prefix">$</span>
-                <input
-                  type="number"
-                  id="sellingPrice"
-                  name="sellingPrice"
-                  value="50.00"
-                  min="0"
-                  step="0.01"
-                  inputmode="decimal"
-                />
-              </div>
-              <p class="field-hint">Final retail price paid by the customer.</p>
-              <p class="field-error" aria-live="polite"></p>
-            </div>
-
-            <div class="field" data-field="cogs">
-              <label for="cogs">COGS / Unit Cost</label>
-              <div class="input-wrapper has-prefix">
-                <span class="affix prefix">$</span>
-                <input
-                  type="number"
-                  id="cogs"
-                  name="cogs"
-                  value="14.00"
-                  min="0"
-                  step="0.01"
-                  inputmode="decimal"
-                />
-              </div>
-              <p class="field-hint">Purchase, manufacturing, and packaging cost per unit.</p>
-              <p class="field-error" aria-live="polite"></p>
-            </div>
-          </fieldset>
-
-          <!-- Group 2: Marketplace, Logistics & Marketing -->
-          <fieldset class="input-group-section">
-            <legend>Marketplace, Logistics &amp; Fees</legend>
-
-            <div class="field-row">
-              <div class="field" data-field="commissionRate">
-                <label for="commissionRate">Marketplace Commission</label>
-                <div class="input-wrapper has-suffix">
-                  <input
-                    type="number"
-                    id="commissionRate"
-                    name="commissionRate"
-                    value="15"
-                    min="0"
-                    max="100"
-                    step="0.1"
-                    inputmode="decimal"
-                  />
-                  <span class="affix suffix">%</span>
-                </div>
-                <p class="field-hint">% of Selling Price.</p>
-                <p class="field-error" aria-live="polite"></p>
-              </div>
-
-              <div class="field" data-field="taxRate">
-                <label for="taxRate">Tax Rate</label>
-                <div class="input-wrapper has-suffix">
-                  <input
-                    type="number"
-                    id="taxRate"
-                    name="taxRate"
-                    value="6"
-                    min="0"
-                    max="100"
-                    step="0.1"
-                    inputmode="decimal"
-                  />
-                  <span class="affix suffix">%</span>
-                </div>
-                <p class="field-hint">% of Selling Price.</p>
-                <p class="field-error" aria-live="polite"></p>
-              </div>
-            </div>
-
-            <div class="field-row">
-              <div class="field" data-field="forwardLogistics">
-                <label for="forwardLogistics">Forward Logistics</label>
-                <div class="input-wrapper has-prefix">
-                  <span class="affix prefix">$</span>
-                  <input
-                    type="number"
-                    id="forwardLogistics"
-                    name="forwardLogistics"
-                    value="3.50"
-                    min="0"
-                    step="0.01"
-                    inputmode="decimal"
-                  />
-                </div>
-                <p class="field-hint">Shipping per dispatched order.</p>
-                <p class="field-error" aria-live="polite"></p>
-              </div>
-
-              <div class="field" data-field="returnLogistics">
-                <label for="returnLogistics">Return Logistics</label>
-                <div class="input-wrapper has-prefix">
-                  <span class="affix prefix">$</span>
-                  <input
-                    type="number"
-                    id="returnLogistics"
-                    name="returnLogistics"
-                    value="2.50"
-                    min="0"
-                    step="0.01"
-                    inputmode="decimal"
-                  />
-                </div>
-                <p class="field-hint">Reverse shipping per unbought order.</p>
-                <p class="field-error" aria-live="polite"></p>
-              </div>
-            </div>
-
-            <div class="field-row">
-              <div class="field" data-field="buyoutRate">
-                <label for="buyoutRate">Buyout Rate</label>
-                <div class="input-wrapper has-suffix">
-                  <input
-                    type="number"
-                    id="buyoutRate"
-                    name="buyoutRate"
-                    value="75"
-                    min="1"
-                    max="100"
-                    step="1"
-                    inputmode="decimal"
-                  />
-                  <span class="affix suffix">%</span>
-                </div>
-                <p class="field-hint" id="buyoutRatioHint">1.33 shipped orders per 1 sale (1%–100%).</p>
-                <p class="field-error" aria-live="polite"></p>
-              </div>
-
-              <div class="field" data-field="adSpend">
-                <label for="adSpend">Ad Spend per Sale</label>
-                <div class="input-wrapper has-prefix">
-                  <span class="affix prefix">$</span>
-                  <input
-                    type="number"
-                    id="adSpend"
-                    name="adSpend"
-                    value="5.00"
-                    min="0"
-                    step="0.01"
-                    inputmode="decimal"
-                  />
-                </div>
-                <p class="field-hint">Marketing cost per completed sale.</p>
-                <p class="field-error" aria-live="polite"></p>
-              </div>
-            </div>
-          </fieldset>
-
-          <!-- Group 3: Monthly Scale & Fixed Costs -->
-          <fieldset class="input-group-section">
-            <legend>Monthly Scale &amp; Overheads</legend>
-
-            <div class="field-row">
-              <div class="field" data-field="fixedCosts">
-                <label for="fixedCosts">Fixed Monthly Costs</label>
-                <div class="input-wrapper has-prefix">
-                  <span class="affix prefix">$</span>
-                  <input
-                    type="number"
-                    id="fixedCosts"
-                    name="fixedCosts"
-                    value="600.00"
-                    min="0"
-                    step="1"
-                    inputmode="decimal"
-                  />
-                </div>
-                <p class="field-hint">Storage, software, subscriptions.</p>
-                <p class="field-error" aria-live="polite"></p>
-              </div>
-
-              <div class="field" data-field="plannedSales">
-                <label for="plannedSales">Planned Monthly Sales</label>
-                <div class="input-wrapper has-suffix">
-                  <input
-                    type="number"
-                    id="plannedSales"
-                    name="plannedSales"
-                    value="120"
-                    min="0"
-                    step="1"
-                    inputmode="numeric"
-                  />
-                  <span class="affix suffix">units</span>
-                </div>
-                <p class="field-hint">Target completed sales per month.</p>
-                <p class="field-error" aria-live="polite"></p>
-              </div>
-            </div>
-          </fieldset>
-        </form>
-      </section>
-
-      <!-- Right Column: KPIs & Per-Unit Breakdown -->
-      <section class="results-column" aria-label="Calculated Results">
-        <!-- KPI Summary Grid -->
-        <div class="kpi-grid">
-          <article class="kpi-card" id="cardNetProfitUnit">
-            <span class="kpi-label">Net Profit / Unit</span>
-            <strong class="kpi-value" id="kpiNetProfitUnit">$0.00</strong>
-            <span class="kpi-sub">After all variable costs</span>
-          </article>
-
-          <article class="kpi-card" id="cardNetMargin">
-            <span class="kpi-label">Net Margin</span>
-            <strong class="kpi-value" id="kpiNetMargin">0.0%</strong>
-            <span class="kpi-sub">Share of selling price</span>
-          </article>
-
-          <article class="kpi-card" id="cardRoi">
-            <span class="kpi-label">ROI (on COGS)</span>
-            <strong class="kpi-value" id="kpiRoi">0.0%</strong>
-            <span class="kpi-sub">Return on product cost</span>
-          </article>
-
-          <article class="kpi-card" id="cardMonthlyProfit">
-            <span class="kpi-label">Monthly Net Profit</span>
-            <strong class="kpi-value" id="kpiMonthlyProfit">$0.00</strong>
-            <span class="kpi-sub">After fixed monthly costs</span>
-          </article>
-
-          <article class="kpi-card">
-            <span class="kpi-label">Monthly Revenue</span>
-            <strong class="kpi-value" id="kpiMonthlyRevenue">$0.00</strong>
-            <span class="kpi-sub" id="kpiMonthlyRevenueSub">0 units sold</span>
-          </article>
-
-          <article class="kpi-card" id="cardBreakEven">
-            <span class="kpi-label">Break-Even Volume</span>
-            <strong class="kpi-value" id="kpiBreakEven">0 units</strong>
-            <span class="kpi-sub" id="kpiBreakEvenSub">To cover fixed costs</span>
-          </article>
-        </div>
-
-        <!-- Per-Unit Breakdown Table -->
-        <div class="panel breakdown-panel">
+    <main class="main-layout">
+      <div class="dashboard-grid">
+        <!-- Left Column: Input Controls -->
+        <section class="panel inputs-panel" aria-label="Calculator Inputs">
           <div class="panel-header">
-            <h2>Per-Unit Cost Breakdown</h2>
-            <p>Detailed structure for 1 completed customer sale.</p>
+            <h2>Parameters</h2>
+            <p>Edit any field to recalculate instantly.</p>
           </div>
 
-          <div class="table-wrapper">
-            <table class="breakdown-table">
-              <thead>
-                <tr>
-                  <th scope="col">Component</th>
-                  <th scope="col" class="num-col">Amount ($)</th>
-                  <th scope="col" class="num-col">% of Price</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr class="row-revenue">
-                  <td>
-                    <span class="item-title">Selling Price</span>
-                    <span class="item-sub">Gross revenue per sold unit</span>
-                  </td>
-                  <td class="num-col" id="tblSellingPrice">$0.00</td>
-                  <td class="num-col" id="tblSellingPricePct">100.0%</td>
-                </tr>
+          <form id="calculatorForm" class="inputs-form" novalidate>
+            <!-- Group 1: Pricing & Product Cost -->
+            <fieldset class="input-group-section">
+              <legend>Pricing &amp; Product Cost</legend>
 
-                <tr>
-                  <td>
-                    <span class="item-title">COGS / Unit Cost</span>
-                    <span class="item-sub">Purchase + packaging</span>
-                  </td>
-                  <td class="num-col cost-val" id="tblCogs">-$0.00</td>
-                  <td class="num-col" id="tblCogsPct">0.0%</td>
-                </tr>
+              <div class="field" data-field="sellingPrice">
+                <label for="sellingPrice">Selling Price</label>
+                <div class="input-wrapper has-prefix">
+                  <span class="affix prefix">$</span>
+                  <input
+                    type="number"
+                    id="sellingPrice"
+                    name="sellingPrice"
+                    value="50.00"
+                    min="0"
+                    step="0.01"
+                    inputmode="decimal"
+                  />
+                </div>
+                <p class="field-hint">Final retail price paid by the customer.</p>
+                <p class="field-error" aria-live="polite"></p>
+              </div>
 
-                <tr>
-                  <td>
-                    <span class="item-title" id="tblCommissionLabel">Marketplace Commission (15%)</span>
-                    <span class="item-sub">Platform referral fee</span>
-                  </td>
-                  <td class="num-col cost-val" id="tblCommission">-$0.00</td>
-                  <td class="num-col" id="tblCommissionPct">0.0%</td>
-                </tr>
+              <div class="field" data-field="cogs">
+                <label for="cogs">COGS / Unit Cost</label>
+                <div class="input-wrapper has-prefix">
+                  <span class="affix prefix">$</span>
+                  <input
+                    type="number"
+                    id="cogs"
+                    name="cogs"
+                    value="14.00"
+                    min="0"
+                    step="0.01"
+                    inputmode="decimal"
+                  />
+                </div>
+                <p class="field-hint">Purchase, manufacturing, and packaging cost per unit.</p>
+                <p class="field-error" aria-live="polite"></p>
+              </div>
+            </fieldset>
 
-                <tr>
-                  <td>
-                    <span class="item-title">Effective Logistics</span>
-                    <span class="item-sub" id="tblLogisticsSub">Forward + buyout-adjusted returns</span>
-                  </td>
-                  <td class="num-col cost-val" id="tblLogistics">-$0.00</td>
-                  <td class="num-col" id="tblLogisticsPct">0.0%</td>
-                </tr>
+            <!-- Group 2: Marketplace, Logistics & Marketing -->
+            <fieldset class="input-group-section">
+              <legend>Marketplace, Logistics &amp; Fees</legend>
 
-                <tr>
-                  <td>
-                    <span class="item-title">Ad Spend / Marketing</span>
-                    <span class="item-sub">Acquisition cost per sale</span>
-                  </td>
-                  <td class="num-col cost-val" id="tblAdSpend">-$0.00</td>
-                  <td class="num-col" id="tblAdSpendPct">0.0%</td>
-                </tr>
+              <div class="field-row">
+                <div class="field" data-field="commissionRate">
+                  <label for="commissionRate">Marketplace Commission</label>
+                  <div class="input-wrapper has-suffix">
+                    <input
+                      type="number"
+                      id="commissionRate"
+                      name="commissionRate"
+                      value="15"
+                      min="0"
+                      max="100"
+                      step="0.1"
+                      inputmode="decimal"
+                    />
+                    <span class="affix suffix">%</span>
+                  </div>
+                  <p class="field-hint">% of Selling Price.</p>
+                  <p class="field-error" aria-live="polite"></p>
+                </div>
 
-                <tr>
-                  <td>
-                    <span class="item-title" id="tblTaxLabel">Tax (6%)</span>
-                    <span class="item-sub">Turnover / sales tax</span>
-                  </td>
-                  <td class="num-col cost-val" id="tblTax">-$0.00</td>
-                  <td class="num-col" id="tblTaxPct">0.0%</td>
-                </tr>
-              </tbody>
-              <tfoot>
-                <tr class="row-subtotal">
-                  <td>Total Variable Cost per Unit</td>
-                  <td class="num-col" id="tblTotalVariable">-$0.00</td>
-                  <td class="num-col" id="tblTotalVariablePct">0.0%</td>
-                </tr>
-                <tr class="row-net-profit" id="rowNetProfit">
-                  <td>Net Profit per Unit</td>
-                  <td class="num-col" id="tblNetProfit">$0.00</td>
-                  <td class="num-col" id="tblNetProfitPct">0.0%</td>
-                </tr>
-              </tfoot>
-            </table>
+                <div class="field" data-field="taxRate">
+                  <label for="taxRate">Tax Rate</label>
+                  <div class="input-wrapper has-suffix">
+                    <input
+                      type="number"
+                      id="taxRate"
+                      name="taxRate"
+                      value="6"
+                      min="0"
+                      max="100"
+                      step="0.1"
+                      inputmode="decimal"
+                    />
+                    <span class="affix suffix">%</span>
+                  </div>
+                  <p class="field-hint">% of Selling Price.</p>
+                  <p class="field-error" aria-live="polite"></p>
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field" data-field="forwardLogistics">
+                  <label for="forwardLogistics">Forward Logistics</label>
+                  <div class="input-wrapper has-prefix">
+                    <span class="affix prefix">$</span>
+                    <input
+                      type="number"
+                      id="forwardLogistics"
+                      name="forwardLogistics"
+                      value="3.50"
+                      min="0"
+                      step="0.01"
+                      inputmode="decimal"
+                    />
+                  </div>
+                  <p class="field-hint">Shipping per dispatched order.</p>
+                  <p class="field-error" aria-live="polite"></p>
+                </div>
+
+                <div class="field" data-field="returnLogistics">
+                  <label for="returnLogistics">Return Logistics</label>
+                  <div class="input-wrapper has-prefix">
+                    <span class="affix prefix">$</span>
+                    <input
+                      type="number"
+                      id="returnLogistics"
+                      name="returnLogistics"
+                      value="2.50"
+                      min="0"
+                      step="0.01"
+                      inputmode="decimal"
+                    />
+                  </div>
+                  <p class="field-hint">Reverse shipping per unbought order.</p>
+                  <p class="field-error" aria-live="polite"></p>
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field" data-field="buyoutRate">
+                  <label for="buyoutRate">Buyout Rate</label>
+                  <div class="input-wrapper has-suffix">
+                    <input
+                      type="number"
+                      id="buyoutRate"
+                      name="buyoutRate"
+                      value="75"
+                      min="1"
+                      max="100"
+                      step="1"
+                      inputmode="decimal"
+                    />
+                    <span class="affix suffix">%</span>
+                  </div>
+                  <p class="field-hint" id="buyoutRatioHint">1.33 shipped orders per 1 sale (1%–100%).</p>
+                  <p class="field-error" aria-live="polite"></p>
+                </div>
+
+                <div class="field" data-field="adSpend">
+                  <label for="adSpend">Ad Spend per Sale</label>
+                  <div class="input-wrapper has-prefix">
+                    <span class="affix prefix">$</span>
+                    <input
+                      type="number"
+                      id="adSpend"
+                      name="adSpend"
+                      value="5.00"
+                      min="0"
+                      step="0.01"
+                      inputmode="decimal"
+                    />
+                  </div>
+                  <p class="field-hint">Marketing cost per completed sale.</p>
+                  <p class="field-error" aria-live="polite"></p>
+                </div>
+              </div>
+            </fieldset>
+
+            <!-- Group 3: Monthly Scale & Fixed Costs -->
+            <fieldset class="input-group-section">
+              <legend>Monthly Scale &amp; Overheads</legend>
+
+              <div class="field-row">
+                <div class="field" data-field="fixedCosts">
+                  <label for="fixedCosts">Fixed Monthly Costs</label>
+                  <div class="input-wrapper has-prefix">
+                    <span class="affix prefix">$</span>
+                    <input
+                      type="number"
+                      id="fixedCosts"
+                      name="fixedCosts"
+                      value="600.00"
+                      min="0"
+                      step="1"
+                      inputmode="decimal"
+                    />
+                  </div>
+                  <p class="field-hint">Storage, software, subscriptions.</p>
+                  <p class="field-error" aria-live="polite"></p>
+                </div>
+
+                <div class="field" data-field="plannedSales">
+                  <label for="plannedSales">Planned Monthly Sales</label>
+                  <div class="input-wrapper has-suffix">
+                    <input
+                      type="number"
+                      id="plannedSales"
+                      name="plannedSales"
+                      value="120"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                    />
+                    <span class="affix suffix">units</span>
+                  </div>
+                  <p class="field-hint">Target completed sales per month.</p>
+                  <p class="field-error" aria-live="polite"></p>
+                </div>
+              </div>
+            </fieldset>
+          </form>
+        </section>
+
+        <!-- Right Column: KPIs & Per-Unit Breakdown -->
+        <section class="results-column" aria-label="Calculated Results">
+          <!-- KPI Summary Grid -->
+          <div class="kpi-grid">
+            <article class="kpi-card" id="cardNetProfitUnit">
+              <span class="kpi-label">Net Profit / Unit</span>
+              <strong class="kpi-value" id="kpiNetProfitUnit">$0.00</strong>
+              <span class="kpi-sub">After all variable costs</span>
+            </article>
+
+            <article class="kpi-card" id="cardNetMargin">
+              <span class="kpi-label">Net Margin</span>
+              <strong class="kpi-value" id="kpiNetMargin">0.0%</strong>
+              <span class="kpi-sub">Share of selling price</span>
+            </article>
+
+            <article class="kpi-card" id="cardRoi">
+              <span class="kpi-label">ROI (on COGS)</span>
+              <strong class="kpi-value" id="kpiRoi">0.0%</strong>
+              <span class="kpi-sub">Return on product cost</span>
+            </article>
+
+            <article class="kpi-card" id="cardMonthlyProfit">
+              <span class="kpi-label">Monthly Net Profit</span>
+              <strong class="kpi-value" id="kpiMonthlyProfit">$0.00</strong>
+              <span class="kpi-sub">After fixed monthly costs</span>
+            </article>
+
+            <article class="kpi-card">
+              <span class="kpi-label">Monthly Revenue</span>
+              <strong class="kpi-value" id="kpiMonthlyRevenue">$0.00</strong>
+              <span class="kpi-sub" id="kpiMonthlyRevenueSub">0 units sold</span>
+            </article>
+
+            <article class="kpi-card" id="cardBreakEven">
+              <span class="kpi-label">Break-Even Volume</span>
+              <strong class="kpi-value" id="kpiBreakEven">0 units</strong>
+              <span class="kpi-sub" id="kpiBreakEvenSub">To cover fixed costs</span>
+            </article>
           </div>
 
-          <div class="monthly-reconciliation">
-            <div class="recon-item">
-              <span class="recon-label">Monthly Contribution</span>
-              <strong id="sumContribution">$0.00</strong>
+          <!-- Per-Unit Breakdown Table -->
+          <div class="panel breakdown-panel">
+            <div class="panel-header">
+              <h2>Per-Unit Cost Breakdown</h2>
+              <p>Detailed structure for 1 completed customer sale.</p>
             </div>
-            <span class="recon-op">−</span>
-            <div class="recon-item">
-              <span class="recon-label">Fixed Monthly Costs</span>
-              <strong id="sumFixedCosts">$0.00</strong>
+
+            <div class="table-wrapper">
+              <table class="breakdown-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Component</th>
+                    <th scope="col" class="num-col">Amount ($)</th>
+                    <th scope="col" class="num-col">% of Price</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="row-revenue">
+                    <td>
+                      <span class="item-title">Selling Price</span>
+                      <span class="item-sub">Gross revenue per sold unit</span>
+                    </td>
+                    <td class="num-col" id="tblSellingPrice">$0.00</td>
+                    <td class="num-col" id="tblSellingPricePct">100.0%</td>
+                  </tr>
+
+                  <tr>
+                    <td>
+                      <span class="item-title">COGS / Unit Cost</span>
+                      <span class="item-sub">Purchase + packaging</span>
+                    </td>
+                    <td class="num-col cost-val" id="tblCogs">-$0.00</td>
+                    <td class="num-col" id="tblCogsPct">0.0%</td>
+                  </tr>
+
+                  <tr>
+                    <td>
+                      <span class="item-title" id="tblCommissionLabel">Marketplace Commission (15%)</span>
+                      <span class="item-sub">Platform referral fee</span>
+                    </td>
+                    <td class="num-col cost-val" id="tblCommission">-$0.00</td>
+                    <td class="num-col" id="tblCommissionPct">0.0%</td>
+                  </tr>
+
+                  <tr>
+                    <td>
+                      <span class="item-title">Effective Logistics</span>
+                      <span class="item-sub" id="tblLogisticsSub">Forward + buyout-adjusted returns</span>
+                    </td>
+                    <td class="num-col cost-val" id="tblLogistics">-$0.00</td>
+                    <td class="num-col" id="tblLogisticsPct">0.0%</td>
+                  </tr>
+
+                  <tr>
+                    <td>
+                      <span class="item-title">Ad Spend / Marketing</span>
+                      <span class="item-sub">Acquisition cost per sale</span>
+                    </td>
+                    <td class="num-col cost-val" id="tblAdSpend">-$0.00</td>
+                    <td class="num-col" id="tblAdSpendPct">0.0%</td>
+                  </tr>
+
+                  <tr>
+                    <td>
+                      <span class="item-title" id="tblTaxLabel">Tax (6%)</span>
+                      <span class="item-sub">Turnover / sales tax</span>
+                    </td>
+                    <td class="num-col cost-val" id="tblTax">-$0.00</td>
+                    <td class="num-col" id="tblTaxPct">0.0%</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr class="row-subtotal">
+                    <td>Total Variable Cost per Unit</td>
+                    <td class="num-col" id="tblTotalVariable">-$0.00</td>
+                    <td class="num-col" id="tblTotalVariablePct">0.0%</td>
+                  </tr>
+                  <tr class="row-net-profit" id="rowNetProfit">
+                    <td>Net Profit per Unit</td>
+                    <td class="num-col" id="tblNetProfit">$0.00</td>
+                    <td class="num-col" id="tblNetProfitPct">0.0%</td>
+                  </tr>
+                </tfoot>
+              </table>
             </div>
-            <span class="recon-op">=</span>
-            <div class="recon-item">
-              <span class="recon-label">Monthly Net Profit</span>
-              <strong id="sumMonthlyNet">$0.00</strong>
+
+            <div class="monthly-reconciliation">
+              <div class="recon-item">
+                <span class="recon-label">Monthly Contribution</span>
+                <strong id="sumContribution">$0.00</strong>
+              </div>
+              <span class="recon-op">−</span>
+              <div class="recon-item">
+                <span class="recon-label">Fixed Monthly Costs</span>
+                <strong id="sumFixedCosts">$0.00</strong>
+              </div>
+              <span class="recon-op">=</span>
+              <div class="recon-item">
+                <span class="recon-label">Monthly Net Profit</span>
+                <strong id="sumMonthlyNet">$0.00</strong>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
+      </div>
+
+      <!-- Stage 2: Data Visualization Section -->
+      <section class="charts-grid" aria-label="Financial Charts">
+        <article class="panel chart-panel">
+          <div class="chart-header">
+            <div>
+              <h2>Unit Price Breakdown</h2>
+              <p id="breakdownChartSub">How Selling Price splits across costs and profit.</p>
+            </div>
+            <span class="chart-pill" id="breakdownChartPill">Margin 30.0%</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="unitBreakdownChart" aria-label="Unit Price Breakdown Chart"></canvas>
+          </div>
+        </article>
+
+        <article class="panel chart-panel">
+          <div class="chart-header">
+            <div>
+              <h2>Break-Even &amp; Profit Curve</h2>
+              <p id="profitCurveSub">Monthly Net Profit from 0 to 2× planned volume.</p>
+            </div>
+            <span class="chart-pill" id="profitCurvePill">Break-even: 40 units</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="profitCurveChart" aria-label="Break-Even and Profit Curve Chart"></canvas>
+          </div>
+        </article>
       </section>
     </main>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
