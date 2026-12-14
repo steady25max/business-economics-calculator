@@ -1,30 +1,37 @@
 (() => {
   'use strict';
 
+  const STORAGE_KEY = 'marketplace_unit_econ_state_v1';
   const MAX_SCENARIOS = 3;
   const DEFAULT_SCENARIO_NAMES = ['Base', 'Scenario 2', 'Scenario 3'];
 
+  // Exact Defaults from plan.md Section 2
+  const DEFAULT_INPUTS = {
+    sellingPrice: '50.00',
+    cogs: '14.00',
+    commissionRate: '15',
+    forwardLogistics: '3.50',
+    returnLogistics: '2.50',
+    buyoutRate: '75',
+    adSpend: '5.00',
+    taxRate: '6',
+    fixedCosts: '600.00',
+    plannedSales: '120',
+  };
+
   // DOM References: Inputs
-  const inputIds = [
-    'sellingPrice',
-    'cogs',
-    'commissionRate',
-    'forwardLogistics',
-    'returnLogistics',
-    'buyoutRate',
-    'adSpend',
-    'taxRate',
-    'fixedCosts',
-    'plannedSales',
-  ];
+  const inputIds = Object.keys(DEFAULT_INPUTS);
 
   const inputs = {};
   inputIds.forEach((id) => {
     inputs[id] = document.getElementById(id);
   });
 
-  // DOM References: KPI Outputs, Table, Charts & Scenarios
+  // DOM References: Header Actions, KPIs, Table, Charts & Scenarios
   const dom = {
+    resetDefaultsBtn: document.getElementById('resetDefaultsBtn'),
+    exportCsvBtn: document.getElementById('exportCsvBtn'),
+
     buyoutRatioHint: document.getElementById('buyoutRatioHint'),
 
     cardNetProfitUnit: document.getElementById('cardNetProfitUnit'),
@@ -92,7 +99,7 @@
     scenarioTableBody: document.getElementById('scenarioTableBody'),
   };
 
-  // Runtime State (in-memory only in Stage 3)
+  // Runtime State
   let breakdownChart = null;
   let profitCurveChart = null;
   let latestCalcContext = { p: null, r: null };
@@ -154,6 +161,11 @@
     });
   }
 
+  function formatPlainNumber(value, decimals = 2) {
+    const clean = normalizeZero(value, 1e-9);
+    return clean.toFixed(decimals);
+  }
+
   function setStatusClass(element, value) {
     element.classList.remove('is-positive', 'is-negative');
     const clean = normalizeZero(value, 0.005);
@@ -176,6 +188,49 @@
     } else {
       errorEl.textContent = '';
     }
+  }
+
+  function flashButtonLabel(button, tempText, durationMs = 1400) {
+    if (!button) return;
+    const originalText = button.dataset.originalLabel || button.textContent;
+    button.dataset.originalLabel = originalText;
+
+    if (button._flashTimer) {
+      clearTimeout(button._flashTimer);
+    }
+
+    button.textContent = tempText;
+    button._flashTimer = setTimeout(() => {
+      button.textContent = originalText;
+      button._flashTimer = null;
+    }, durationMs);
+  }
+
+  // Sanitize an arbitrary inputs object (used when restoring saved scenarios)
+  function sanitizeParamsObject(rawObj) {
+    const clean = {};
+
+    inputIds.forEach((id) => {
+      const fallback = parseFloat(DEFAULT_INPUTS[id]);
+      const parsed = rawObj && rawObj[id] !== undefined ? Number(rawObj[id]) : fallback;
+
+      if (!Number.isFinite(parsed)) {
+        clean[id] = id === 'buyoutRate' ? 1 : 0;
+        return;
+      }
+
+      if (id === 'buyoutRate') {
+        clean[id] = Math.min(100, Math.max(1, parsed));
+      } else if (id === 'commissionRate' || id === 'taxRate') {
+        clean[id] = Math.min(100, Math.max(0, parsed));
+      } else if (id === 'plannedSales') {
+        clean[id] = Math.max(0, Math.floor(parsed));
+      } else {
+        clean[id] = Math.max(0, parsed);
+      }
+    });
+
+    return clean;
   }
 
   // Read & Validate Inputs (prevents NaN, negative values, division by zero)
@@ -265,6 +320,205 @@
 
   function shareOfPrice(amount, sellingPrice) {
     return sellingPrice > 0 ? (amount / sellingPrice) * 100 : 0;
+  }
+
+  // Stage 4: Persistence (localStorage)
+  function saveStateToStorage() {
+    try {
+      const rawInputs = {};
+      inputIds.forEach((id) => {
+        rawInputs[id] = inputs[id].value;
+      });
+
+      const payload = {
+        inputs: rawInputs,
+        scenarios: scenarios.map((s) => ({
+          id: s.id,
+          name: s.name,
+          inputs: s.inputs,
+        })),
+      };
+
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage errors (e.g., private browsing or quota limits)
+    }
+  }
+
+  function loadStateFromStorage() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+
+      // Restore input values
+      if (parsed.inputs && typeof parsed.inputs === 'object') {
+        inputIds.forEach((id) => {
+          const val = parsed.inputs[id];
+          if (typeof val === 'string' || typeof val === 'number') {
+            inputs[id].value = String(val);
+          }
+        });
+      }
+
+      // Restore saved scenarios (recalculate metrics for guaranteed consistency)
+      if (Array.isArray(parsed.scenarios)) {
+        const restored = [];
+        parsed.scenarios.slice(0, MAX_SCENARIOS).forEach((item, index) => {
+          if (!item || typeof item !== 'object' || !item.inputs) return;
+          const cleanInputs = sanitizeParamsObject(item.inputs);
+          const metrics = calculateUnitEconomics(cleanInputs);
+          const rawName = typeof item.name === 'string' ? item.name.trim() : '';
+          const safeName = (rawName || DEFAULT_SCENARIO_NAMES[index] || `Scenario ${index + 1}`).slice(0, 40);
+
+          restored.push({
+            id: index + 1,
+            name: safeName,
+            inputs: cleanInputs,
+            metrics,
+          });
+        });
+
+        scenarios = restored;
+        nextScenarioId = scenarios.length + 1;
+      }
+    } catch {
+      // Ignore corrupted localStorage payloads and fall back to defaults
+    }
+  }
+
+  // Stage 4: Reset Defaults
+  function resetToDefaults() {
+    inputIds.forEach((id) => {
+      inputs[id].value = DEFAULT_INPUTS[id];
+      setFieldFeedback(id, null, '');
+    });
+
+    render(false);
+    saveStateToStorage();
+    flashButtonLabel(dom.resetDefaultsBtn, 'Defaults Restored');
+  }
+
+  // Stage 4: CSV Export
+  function escapeCsvCell(value) {
+    const str = value === null || value === undefined ? '' : String(value);
+    if (/[",\r\n]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  }
+
+  function exportReportCsv() {
+    const p = readSanitizedInputs();
+    const r = calculateUnitEconomics(p);
+    const now = new Date();
+    const dateStamp = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-');
+
+    const rows = [];
+
+    // Header Metadata
+    rows.push(['Marketplace Unit Economics Report']);
+    rows.push(['Generated On', now.toISOString().replace('T', ' ').slice(0, 19) + ' UTC']);
+    rows.push([]);
+
+    // Section 1: Current Input Parameters
+    rows.push(['CURRENT INPUT PARAMETERS', 'Value', 'Unit']);
+    rows.push(['Selling Price', formatPlainNumber(p.sellingPrice, 2), 'USD']);
+    rows.push(['COGS / Unit Cost', formatPlainNumber(p.cogs, 2), 'USD']);
+    rows.push(['Marketplace Commission', formatPlainNumber(p.commissionRate, 2), '%']);
+    rows.push(['Forward Logistics', formatPlainNumber(p.forwardLogistics, 2), 'USD']);
+    rows.push(['Return Logistics', formatPlainNumber(p.returnLogistics, 2), 'USD']);
+    rows.push(['Buyout Rate', formatPlainNumber(p.buyoutRate, 2), '%']);
+    rows.push(['Ad Spend / Marketing per Sale', formatPlainNumber(p.adSpend, 2), 'USD']);
+    rows.push(['Tax Rate', formatPlainNumber(p.taxRate, 2), '%']);
+    rows.push(['Fixed Monthly Costs', formatPlainNumber(p.fixedCosts, 2), 'USD']);
+    rows.push(['Planned Monthly Sales', String(p.plannedSales), 'units']);
+    rows.push([]);
+
+    // Section 2: Current Unit Breakdown & KPIs
+    rows.push(['CURRENT UNIT ECONOMICS & MONTHLY KPIS', 'Amount / Value', '% of Price / Notes']);
+    rows.push(['Selling Price', formatCurrency(p.sellingPrice), p.sellingPrice > 0 ? '100.0%' : '0.0%']);
+    rows.push(['COGS / Unit Cost', formatCurrency(p.cogs), formatPercent(shareOfPrice(p.cogs, p.sellingPrice))]);
+    rows.push([
+      `Marketplace Commission (${formatPlainNumber(p.commissionRate, 1)}%)`,
+      formatCurrency(r.commissionCost),
+      formatPercent(shareOfPrice(r.commissionCost, p.sellingPrice)),
+    ]);
+    rows.push([
+      'Effective Logistics',
+      formatCurrency(r.effectiveLogistics),
+      `${formatPercent(shareOfPrice(r.effectiveLogistics, p.sellingPrice))} (${formatNumber(r.shippedUnitsPerSale, 2)} shipped/sale)`,
+    ]);
+    rows.push(['Ad Spend / Marketing', formatCurrency(p.adSpend), formatPercent(shareOfPrice(p.adSpend, p.sellingPrice))]);
+    rows.push([
+      `Tax (${formatPlainNumber(p.taxRate, 1)}%)`,
+      formatCurrency(r.taxCost),
+      formatPercent(shareOfPrice(r.taxCost, p.sellingPrice)),
+    ]);
+    rows.push([
+      'Total Variable Cost per Unit',
+      formatCurrency(r.totalVariableCost),
+      formatPercent(shareOfPrice(r.totalVariableCost, p.sellingPrice)),
+    ]);
+    rows.push(['Net Profit per Unit', formatCurrency(r.netProfitPerUnit), formatPercent(r.netMargin)]);
+    rows.push(['Net Margin (%)', formatPercent(r.netMargin), 'Share of selling price']);
+    rows.push(['ROI (on COGS %)', formatPercent(r.roi), 'Return on product cost']);
+    rows.push(['Monthly Revenue', formatCurrency(r.monthlyRevenue), `${p.plannedSales} planned units`]);
+    rows.push(['Monthly Contribution', formatCurrency(r.monthlyContribution), 'Before fixed costs']);
+    rows.push(['Fixed Monthly Costs', formatCurrency(p.fixedCosts), 'Monthly overhead']);
+    rows.push(['Monthly Net Profit', formatCurrency(r.monthlyNetProfit), 'After fixed costs']);
+    rows.push([
+      'Break-Even Volume',
+      r.breakEvenVolume === null ? 'Unprofitable unit' : `${r.breakEvenVolume} units`,
+      r.breakEvenVolume === null ? 'Unit profit <= $0' : 'Units to cover fixed costs',
+    ]);
+
+    // Section 3: Saved Scenarios Comparison (if any)
+    if (scenarios.length > 0) {
+      rows.push([]);
+      rows.push(['SAVED SCENARIOS COMPARISON', ...scenarios.map((s) => s.name)]);
+      rows.push(['Selling Price', ...scenarios.map((s) => formatCurrency(s.inputs.sellingPrice))]);
+      rows.push(['COGS / Unit Cost', ...scenarios.map((s) => formatCurrency(s.inputs.cogs))]);
+      rows.push(['Marketplace Commission (%)', ...scenarios.map((s) => formatPercent(s.inputs.commissionRate))]);
+      rows.push(['Buyout Rate (%)', ...scenarios.map((s) => formatPercent(s.inputs.buyoutRate))]);
+      rows.push(['Effective Logistics', ...scenarios.map((s) => formatCurrency(s.metrics.effectiveLogistics))]);
+      rows.push(['Ad Spend per Sale', ...scenarios.map((s) => formatCurrency(s.inputs.adSpend))]);
+      rows.push(['Fixed Monthly Costs', ...scenarios.map((s) => formatCurrency(s.inputs.fixedCosts))]);
+      rows.push(['Planned Monthly Sales', ...scenarios.map((s) => `${s.inputs.plannedSales} units`)]);
+      rows.push(['Net Profit / Unit', ...scenarios.map((s) => formatCurrency(s.metrics.netProfitPerUnit))]);
+      rows.push(['Net Margin (%)', ...scenarios.map((s) => formatPercent(s.metrics.netMargin))]);
+      rows.push(['ROI (%)', ...scenarios.map((s) => formatPercent(s.metrics.roi))]);
+      rows.push(['Monthly Revenue', ...scenarios.map((s) => formatCurrency(s.metrics.monthlyRevenue))]);
+      rows.push(['Monthly Net Profit', ...scenarios.map((s) => formatCurrency(s.metrics.monthlyNetProfit))]);
+      rows.push([
+        'Break-Even Units',
+        ...scenarios.map((s) =>
+          s.metrics.breakEvenVolume === null
+            ? 'Unprofitable unit'
+            : `${s.metrics.breakEvenVolume} units`
+        ),
+      ]);
+    }
+
+    const csvString = '\uFEFF' + rows.map((row) => row.map(escapeCsvCell).join(',')).join('\r\n');
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `unit-economics-report-${dateStamp}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    flashButtonLabel(dom.exportCsvBtn, 'CSV Exported!');
   }
 
   // Build Profit Curve Data (0 to 2x Planned Sales)
@@ -650,12 +904,14 @@
 
     showScenarioAlert('');
     renderScenarios();
+    saveStateToStorage();
   }
 
   function deleteScenario(id) {
     scenarios = scenarios.filter((scenario) => scenario.id !== id);
     showScenarioAlert('');
     renderScenarios();
+    saveStateToStorage();
   }
 
   function renderScenarios() {
@@ -699,6 +955,7 @@
 
       nameInput.addEventListener('input', (event) => {
         scenario.name = event.target.value;
+        saveStateToStorage();
       });
 
       nameInput.addEventListener('blur', (event) => {
@@ -711,6 +968,7 @@
           scenario.name = trimmed;
           event.target.value = trimmed;
         }
+        saveStateToStorage();
       });
 
       const deleteBtn = document.createElement('button');
@@ -923,6 +1181,7 @@
       if (Number.isNaN(parsed) || parsed < 1) el.value = '1';
       else if (parsed > 100) el.value = '100';
       render(false);
+      saveStateToStorage();
       return;
     }
 
@@ -936,11 +1195,16 @@
       el.value = String(Math.floor(parsed));
       render(false);
     }
+
+    saveStateToStorage();
   }
 
   // Bind Events
   inputIds.forEach((id) => {
-    inputs[id].addEventListener('input', () => render(false));
+    inputs[id].addEventListener('input', () => {
+      render(false);
+      saveStateToStorage();
+    });
     inputs[id].addEventListener('blur', handleBlurClamp);
   });
 
@@ -948,7 +1212,16 @@
     dom.saveScenarioBtn.addEventListener('click', saveCurrentScenario);
   }
 
-  // Initialize Charts, Scenarios & Perform Initial Calculation
+  if (dom.resetDefaultsBtn) {
+    dom.resetDefaultsBtn.addEventListener('click', resetToDefaults);
+  }
+
+  if (dom.exportCsvBtn) {
+    dom.exportCsvBtn.addEventListener('click', exportReportCsv);
+  }
+
+  // Restore Saved State, Initialize Charts & Perform Initial Render
+  loadStateFromStorage();
   initCharts();
   render(true);
   renderScenarios();

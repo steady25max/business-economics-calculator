@@ -10,11 +10,20 @@
   <div class="app-shell">
     <header class="app-header">
       <div class="header-content">
-        <span class="badge">Stage 3 • Scenario Comparison</span>
+        <span class="badge">Marketplace Analytics • Unit Economics</span>
         <h1>Marketplace Unit Economics Calculator</h1>
         <p class="subtitle">
           Model per-unit profitability, buyout-adjusted logistics, and monthly break-even volume in real time.
         </p>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn-secondary" id="resetDefaultsBtn">
+          Reset Defaults
+        </button>
+        <button type="button" class="btn-primary" id="exportCsvBtn">
+          Export Report (CSV)
+        </button>
       </div>
     </header>
 
@@ -24,7 +33,7 @@
         <section class="panel inputs-panel" aria-label="Calculator Inputs">
           <div class="panel-header">
             <h2>Parameters</h2>
-            <p>Edit any field to recalculate instantly.</p>
+            <p>Edit any field to recalculate instantly. Changes save automatically.</p>
           </div>
 
           <form id="calculatorForm" class="inputs-form" novalidate>
